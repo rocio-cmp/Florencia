@@ -1,4 +1,0 @@
-# Configuracion de conexion a MySQL (la lee el Singleton DatabaseConnection)
-db.url=jdbc:mysql://localhost:3307/florencia_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Lima&characterEncoding=UTF-8
-db.user=root
-db.password=TU_CLAVE_DE_MYSQL
