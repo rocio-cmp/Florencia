@@ -195,7 +195,213 @@ El proyecto aplica seis patrones de diseño, distribuidos según las responsabil
 | State | Comportamiento | Gestiona los diferentes estados de los pedidos mediante clases especializadas. |
 | Observer | Comportamiento | Permite notificar eventos relacionados con los pedidos, actualizar el stock y registrar cambios en la bitácora. |
 
-## 8. Estructura del proyecto
+## 8. Principios SOLID aplicados
+
+El desarrollo de Florencia aplica los cinco principios SOLID de la programación orientada a objetos, con el propósito de mejorar la organización del código, reducir el acoplamiento, facilitar el mantenimiento y permitir futuras ampliaciones del sistema.
+
+### 8.1. Principio de responsabilidad única (SRP - Single Responsibility Principle)
+
+Este principio establece que una clase debe tener una única responsabilidad principal, evitando que concentre diferentes tareas que deberían estar separadas.
+
+**Aplicación en Florencia:**
+
+Se observa en la separación de responsabilidades entre `PedidoService`, `CalculadorPrecioPedido` y `ValidadorEntrega`.
+
+- `PedidoService`: administra el proceso de creación, consulta y actualización de pedidos.
+- `CalculadorPrecioPedido`: calcula subtotales, descuentos y costos de envío.
+- `ValidadorEntrega`: valida los datos necesarios para realizar una entrega.
+
+**Ejemplo de código:**
+
+```java
+public class PedidoService {
+
+    private final CalculadorPrecioPedido calculadorPrecio;
+    private final ValidadorEntrega validadorEntrega;
+
+    public PedidoService(
+        PedidoRepository pedidos,
+        ProductoRepository productos,
+        CalculadorPrecioPedido calculadorPrecio,
+        ValidadorEntrega validadorEntrega
+    ) {
+        this.pedidos = pedidos;
+        this.productos = productos;
+        this.calculadorPrecio = calculadorPrecio;
+        this.validadorEntrega = validadorEntrega;
+    }
+}
+```
+
+De esta manera, el cálculo de precios y la validación de entregas no se concentran dentro de una sola clase, sino que se delegan a componentes especializados.
+
+### 8.2. Principio abierto/cerrado (OCP - Open/Closed Principle)
+
+Este principio establece que las clases deben estar abiertas para la extensión, pero cerradas para la modificación. Esto significa que se deben poder agregar nuevas funcionalidades sin modificar constantemente el código existente.
+
+**Aplicación en Florencia:**
+
+Se implementa mediante el patrón Decorator, utilizando la interfaz `ItemVendible` y la clase abstracta `ExtraDecorator`.
+
+Esto permite incorporar nuevos extras a los productos florales sin modificar la clase original `Producto`.
+
+**Ejemplo de código:**
+
+```java
+public abstract class ExtraDecorator implements ItemVendible {
+
+    protected final ItemVendible envuelto;
+    private final ExtraTipo tipo;
+
+    protected ExtraDecorator(
+        ItemVendible envuelto,
+        ExtraTipo tipo
+    ) {
+        this.envuelto = envuelto;
+        this.tipo = tipo;
+    }
+
+    @Override
+    public BigDecimal getPrecio() {
+        return envuelto.getPrecio().add(tipo.getPrecio());
+    }
+}
+```
+
+Gracias a esta estructura, se pueden incorporar nuevos complementos, como chocolates, peluches, tarjetas o envoltorios especiales, sin modificar la implementación original del producto.
+
+### 8.3. Principio de sustitución de Liskov (LSP - Liskov Substitution Principle)
+
+Este principio establece que los objetos de una clase deben poder ser reemplazados por objetos de sus subclases sin alterar el funcionamiento esperado del programa.
+
+**Aplicación en Florencia:**
+
+Se utiliza la interfaz `ItemVendible`, que permite trabajar de manera uniforme con productos simples y productos personalizados mediante decoradores.
+
+Tanto `Producto` como los decoradores pueden utilizarse mediante esta misma abstracción.
+
+**Ejemplo de código:**
+
+```java
+public interface ItemVendible {
+
+    String getDescripcion();
+
+    BigDecimal getPrecio();
+
+    Producto getProductoBase();
+
+    List<String> getCodigosExtras();
+}
+```
+
+La clase `ExtraDecorator` implementa esta interfaz y mantiene el comportamiento esperado de un elemento vendible.
+
+```java
+@Override
+public BigDecimal getPrecio() {
+    return envuelto.getPrecio().add(tipo.getPrecio());
+}
+```
+
+Así, el sistema puede trabajar con un producto normal o uno que tenga extras agregados sin necesitar una lógica diferente para cada caso.
+
+### 8.4. Principio de segregación de interfaces (ISP - Interface Segregation Principle)
+
+Este principio establece que una clase no debe estar obligada a implementar métodos que no necesita. Para ello, se recomienda dividir las interfaces grandes en interfaces más específicas según las responsabilidades de cada componente.
+
+**Aplicación en Florencia:**
+
+El proyecto organiza las operaciones mediante interfaces independientes dentro del paquete `puerto`.
+
+Algunos ejemplos son:
+
+- `CarritoOperations`: operaciones relacionadas con el carrito y la compra.
+- `CatalogoOperations`: operaciones relacionadas con la consulta del catálogo.
+- `PedidoOperations`: operaciones de consulta y gestión de pedidos.
+- `ProductoAdminOperations`: operaciones administrativas de productos.
+- `SesionOperations`: operaciones relacionadas con la sesión.
+- `UsuarioAdminOperations`: operaciones administrativas de usuarios.
+
+**Ejemplo de código:**
+
+```java
+public interface PedidoOperations {
+
+    List<Pedido> misPedidos();
+
+    List<Pedido> todosLosPedidos();
+
+    void cargarDetalle(Pedido pedido);
+
+    void avanzarPedido(Pedido pedido);
+
+    void cancelarPedido(Pedido pedido);
+}
+```
+
+Esta separación permite que cada controlador dependa únicamente de las operaciones correspondientes a su funcionalidad, evitando interfaces demasiado generales.
+
+### 8.5. Principio de inversión de dependencias (DIP - Dependency Inversion Principle)
+
+Este principio establece que los componentes de alto nivel no deben depender directamente de implementaciones concretas, sino de abstracciones. De esta manera, se reduce el acoplamiento y se facilita el reemplazo de implementaciones.
+
+**Aplicación en Florencia:**
+
+Se aplica mediante interfaces de repositorio y de operaciones, que permiten separar la lógica del negocio de los detalles de implementación.
+
+Por ejemplo, `PedidoController` recibe una dependencia de tipo `PedidoOperations` en lugar de depender directamente de una clase concreta.
+
+**Ejemplo de código:**
+
+```java
+public class PedidoController {
+
+    private final PedidoOperations fachada;
+
+    public PedidoController(PedidoOperations fachada) {
+        if (fachada == null) {
+            throw new IllegalArgumentException(
+                "La dependencia es obligatoria."
+            );
+        }
+
+        this.fachada = fachada;
+    }
+}
+```
+
+Asimismo, `PedidoService` recibe repositorios mediante sus respectivas interfaces:
+
+```java
+public PedidoService(
+    PedidoRepository pedidos,
+    ProductoRepository productos,
+    CalculadorPrecioPedido calculadorPrecio,
+    ValidadorEntrega validadorEntrega
+) {
+    this.pedidos = pedidos;
+    this.productos = productos;
+    this.calculadorPrecio = calculadorPrecio;
+    this.validadorEntrega = validadorEntrega;
+}
+```
+
+Esto permite utilizar diferentes implementaciones de los repositorios, como las que trabajan con MySQL y las utilizadas en las pruebas en memoria, sin cambiar la lógica principal del servicio.
+
+### Resumen de los principios SOLID
+
+| Principio | Aplicación en Florencia | Clases o interfaces relacionadas |
+|---|---|---|
+| SRP | Separación de responsabilidades. | `PedidoService`, `CalculadorPrecioPedido`, `ValidadorEntrega`. |
+| OCP | Extensión de productos mediante decoradores. | `ItemVendible`, `ExtraDecorator`. |
+| LSP | Sustitución de productos simples por productos personalizados. | `ItemVendible`, `Producto`, `ExtraDecorator`. |
+| ISP | Interfaces específicas según cada funcionalidad. | Interfaces del paquete `puerto`. |
+| DIP | Dependencia de abstracciones en lugar de implementaciones concretas. | `PedidoController`, `PedidoOperations`, `PedidoService`, `PedidoRepository`. |
+
+La aplicación de estos cinco principios contribuye a que Florencia tenga una estructura modular, flexible y mantenible, facilitando la incorporación de nuevas funcionalidades sin afectar innecesariamente los componentes existentes.
+
+## 9. Estructura del proyecto
 
 ```text
 Florencia-main/
@@ -253,7 +459,7 @@ Florencia-main/
 - **ui:** contiene las ventanas, paneles y componentes gráficos.
 - **util:** contiene clases auxiliares y manejo de excepciones.
 
-## 9. Pruebas automatizadas
+## 10. Pruebas automatizadas
 
 El proyecto incorpora pruebas automatizadas utilizando JUnit 5.
 
@@ -269,7 +475,7 @@ Para ejecutar todas las pruebas:
 mvn test
 ```
 
-## 10. Consideraciones importantes
+## 11. Consideraciones importantes
 
 - Es necesario iniciar MySQL antes de ejecutar la aplicación.
 - La base de datos debe estar creada y contener los registros iniciales.
@@ -277,7 +483,7 @@ mvn test
 - Los datos de conexión deben adaptarse al entorno de cada usuario.
 - El procesamiento del pago se encuentra simulado dentro de la aplicación; no representa una integración con una pasarela de pago real.
 
-## 11. Información del proyecto
+## 12. Información del proyecto
 
 **Nombre del proyecto:** Florencia - Florería en línea.
 
